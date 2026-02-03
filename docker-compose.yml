@@ -1,0 +1,43 @@
+version: "3.8"
+
+services:
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    user: root
+    ports:
+      - "5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - NODE_ENV=production
+      - N8N_EXECUTE_COMMAND_ENABLED=true
+      - N8N_DEFAULT_BINARY_DATA_MODE=filesystem
+      - N8N_RESTRICT_FILE_ACCESS_TO=/home/node/.n8n;/shared_media
+      - TZ=Asia/Almaty
+    volumes:
+      - ./n8n_data:/home/node/.n8n
+      - ./shared_media:/shared_media:rw
+    restart: unless-stopped
+    depends_on:
+      - ffmpeg-worker
+    networks:
+      - contentzavod
+
+  ffmpeg-worker:
+    build: ./ffmpeg-worker
+    container_name: ffmpeg-worker
+    ports:
+      - "5001:5000"
+    environment:
+      - TZ=Asia/Almaty
+    volumes:
+      - ./shared_media:/shared_media
+    restart: unless-stopped
+    networks:
+      - contentzavod
+
+networks:
+  contentzavod:
+    driver: bridge
