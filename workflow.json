@@ -1,0 +1,2380 @@
+{
+  "name": "kiyaa_scenes 5",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        64,
+        176
+      ],
+      "id": "22cd2b84-f940-4199-a86d-85cb8d25df6e",
+      "name": "When clicking 'Execute workflow'"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Выбираем категорию рецепта (1-3)\nconst categoryNum = Math.floor(Math.random() * 3) + 1;\n\nconst categories = {\n  1: {\n    name: \"quick_recipe\",\n    searchQuery: \"быстрый рецепт из говядины свинины колбасы 5 минут простой рецепт мясо\",\n    tone: \"energetic_helpful\",\n    description: \"БЫСТРЫЙ РЕЦЕПТ - простое блюдо из мяса за 5-10 минут. Показываем процесс готовки пошагово. В конце - 'А качественное мясо для этого рецепта покупайте в Ложка Ложка!' или 'Мясо СМПК - идеально для этого блюда!'\"\n  },\n  2: {\n    name: \"comfort_food\",\n    searchQuery: \"домашний рецепт мясо котлеты пельмени сосиски колбаса семейный ужин\",\n    tone: \"warm_cozy\",\n    description: \"ДОМАШНЯЯ КЛАССИКА - любимые мясные блюда: котлеты, пельмени, мясо по-французски. Уютная атмосфера, семейный стол. Финал: 'Готовая еда ждёт вас в кафе Ложка Ложка - как дома, только вкуснее!'\"\n  },\n  3: {\n    name: \"life_hack\",\n    searchQuery: \"лайфхак мясо кулинарный совет как приготовить стейк сочное мясо секрет\",\n    tone: \"smart_tips\",\n    description: \"ЛАЙФХАК - секреты приготовления мяса: как сделать стейк сочным, как правильно жарить котлеты. Полезные советы + 'Секрет №1 - качественное мясо от СМПК!'\"\n  }\n};\n\nconst selected = categories[categoryNum];\n\nreturn [{\n  json: {\n    categoryNum,\n    category: selected.name,\n    searchQuery: selected.searchQuery,\n    tone: selected.tone,\n    description: selected.description\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        288,
+        176
+      ],
+      "id": "9e27672b-dc94-4929-b4ed-6201325ae254",
+      "name": "Select Category"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.tavily.com/search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"api_key\": \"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\",\n  \"query\": \"{{ $json.searchQuery }}\",\n  \"search_depth\": \"advanced\",\n  \"include_answer\": true,\n  \"max_results\": 5\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        512,
+        176
+      ],
+      "id": "b6eb8775-a065-48df-8b98-fec18a0b8ecb",
+      "name": "Tavily Search Trends"
+    },
+    {
+      "parameters": {
+        "jsCode": "const tavilyResponse = $json;\nconst prevData = $('Select Category').first().json;\n\nconst answer = tavilyResponse.answer || \"No summary available\";\nconst results = tavilyResponse.results || [];\n\nconst trendsSummary = results.slice(0, 3).map((r, i) => \n  `${i+1}. ${r.title}: ${r.content?.substring(0, 200)}...`\n).join('\\n');\n\nreturn [{\n  json: {\n    category: prevData.category,\n    tone: prevData.tone,\n    description: prevData.description,\n    tavilyAnswer: answer,\n    trendsSummary: trendsSummary\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        176
+      ],
+      "id": "ed9325d5-e902-440c-9d9d-b30499599a20",
+      "name": "Parse Trends"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a professional food content creator for Russian meat company.\n\n**КЛИЕНТ (ОЧЕНЬ ВАЖНО!):**\n- **СМПК** (Завод мясной продукции, Сергиев Посад) - производитель качественного мяса и колбас\n- **Ложка Ложка** - сеть кафе/готовой еды СМПК (25 точек с ТВ-экранами)\n- В КОНЦЕ КАЖДОГО ролика - нативная реклама СМПК или Ложка Ложка!\n\n**ЦЕЛЬ КОНТЕНТА:**\n- аппетитные видео-рецепты для трансляции в точках продаж\n- показываем процесс готовки мясных блюд\n- визуальная вкусность + пошаговость\n- в финале - нативная интеграция бренда\n\n**СТИЛЬ:** Аппетитный, понятный, полезный контент про рецепты.\nYou always return strictly valid JSON and nothing else.\nRespond in Russian for scripts, English for visual_prompt fields."
+            },
+            {
+              "content": "=Create an APPETIZING 30-second RECIPE video for СМПК / Ложка Ложка. This will play on in-store TV screens.\n\n**Category:** {{$json.category}}\n**Tone:** {{$json.tone}}\n**Description:** {{$json.description}}\n\n**Найденный рецепт/идея:**\n{{$json.tavilyAnswer}}\n\n---\n\n**КАТЕГОРИИ РЕЦЕПТОВ:**\n\n**quick_recipe** - БЫСТРЫЙ РЕЦЕПТ:\n- Простое мясное блюдо за 5-10 минут\n- Пошаговый процесс: ингредиенты → готовка → результат\n- Финал: 'Качественное мясо для этого рецепта - в Ложка Ложка!'\n\n**comfort_food** - ДОМАШНЯЯ КЛАССИКА:\n- Любимые семейные блюда: котлеты, пельмени, мясо по-французски\n- Уютная атмосфера, аппетитные крупные планы\n- Финал: 'Нет времени готовить? В кафе Ложка Ложка всё уже готово!'\n\n**life_hack** - КУЛИНАРНЫЙ ЛАЙФХАК:\n- Секреты приготовления мяса\n- Советы от шефа: как сделать мясо сочным\n- Финал: 'Главный секрет - качественное мясо от СМПК!'\n\n---\n\n**CRITICAL:**\n1. 3 сцены по 10 секунд = 30 сек\n2. Сцена 1: Ингредиенты/подготовка\n3. Сцена 2: Процесс готовки\n4. Сцена 3: Готовое блюдо + НАТИВНАЯ РЕКЛАМА СМПК или Ложка Ложка\n5. Визуал должен быть понятен без звука\n\nReturn JSON:\n{\n  \"idea\": \"название рецепта\",\n  \"script\": \"текст озвучки 30 сек, финал с упоминанием СМПК/Ложка Ложка\",\n  \"hook\": \"почему зацепит\",\n  \"recipe_source\": \"откуда рецепт\",\n  \"scenes\": [\n    {\n      \"scene_number\": 1,\n      \"duration\": 10,\n      \"visual_prompt\": \"cinematic food preparation shot, raw ingredients, meat, 10 seconds, detailed description in English\",\n      \"description_ru\": \"ингредиенты и подготовка\",\n      \"last_frame\": \"last frame for continuity\"\n    },\n    {\n      \"scene_number\": 2,\n      \"duration\": 10,\n      \"visual_prompt\": \"STARTS with [last_frame from scene 1], cooking process, sizzling, steam, 10 seconds\",\n      \"description_ru\": \"процесс готовки\",\n      \"last_frame\": \"last frame\"\n    },\n    {\n      \"scene_number\": 3,\n      \"duration\": 10,\n      \"visual_prompt\": \"STARTS with [last_frame from scene 2], FINISHED DISH, plating, steam rising, appetizing final shot, 10 seconds\",\n      \"description_ru\": \"готовое блюдо + реклама\",\n      \"last_frame\": \"final frame with dish\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        176
+      ],
+      "id": "99ef66e2-8b58-486f-9a55-51d5fd3467b6",
+      "name": "Generate 3-Scene Concept",
+      "credentials": {
+        "openAiApi": {
+          "id": "1z8LrvLCPfaIcBG6",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse JSON from OpenAI response\nconst raw = $json.output[0].content[0].text;\n\nlet parsed;\ntry {\n  const jsonMatch = raw.match(/```json\\s*([\\s\\S]*?)\\s*```/);\n  if (jsonMatch) {\n    parsed = JSON.parse(jsonMatch[1]);\n  } else {\n    parsed = JSON.parse(raw);\n  }\n} catch (e) {\n  const jsonStart = raw.indexOf('{');\n  const jsonEnd = raw.lastIndexOf('}') + 1;\n  parsed = JSON.parse(raw.substring(jsonStart, jsonEnd));\n}\n\n// Добавляем execution ID для файлов\nparsed.execution_id = $execution.id;\n\nreturn [{\n  json: parsed\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1312,
+        176
+      ],
+      "id": "ee0a43ab-aa2c-4fd0-ae63-9c4c9d0b7e3a",
+      "name": "Parse Scenes JSON"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Подготавливаем первую сцену - ингредиенты\nconst data = $json;\nconst scene = data.scenes[0];\n\nconst prompt = `Create a cinematic RECIPE video scene - INGREDIENTS. ${scene.visual_prompt}. Style: overhead shot of fresh raw meat and ingredients on wooden cutting board, warm lighting, appetizing colors, shallow depth of field, clean kitchen background. Duration: 10 seconds.`;\n\nreturn [{\n  json: {\n    scene_number: 1,\n    prompt: prompt.replace(/\\n/g, ' ').replace(/\\s+/g, ' ').trim(),\n    last_frame: scene.last_frame,\n    script: data.script,\n    idea: data.idea,\n    hook: data.hook,\n    recipe_source: data.recipe_source,\n    all_scenes: data.scenes,\n    execution_id: data.execution_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        176
+      ],
+      "id": "285402ea-8a4d-4e5d-8544-287be5664e66",
+      "name": "Prepare Scene 1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"grok-imagine/text-to-video\",\n  \"callBackUrl\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'https://3c43-93-170-37-176.ngrok-free.app') }}\",\n  \"input\": {\n    \"prompt\": \"{{ $json.prompt }}\",\n    \"aspect_ratio\": \"9:16\",\n    \"mode\": \"normal\",\n    \"duration\": \"10\"\n  }\n}",
+        "options": {}
+      },
+      "id": "adb5aaa3-fb11-4764-a512-e96a6c5b699d",
+      "name": "Scene 1 - Grok",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1984,
+        176
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "1606c1bd-e636-42af-a70b-41d8ebadfe8f",
+      "name": "Wait Scene 1",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        2432,
+        176
+      ],
+      "webhookId": "scene1-callback",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/recordInfo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.taskId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "835ebc16-b99a-4c6e-8ea6-74e3a11770ac",
+      "name": "Get Scene 1 Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2880,
+        176
+      ],
+      "typeVersion": 4.3,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.code }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "id": "scene1-check"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2208,
+        512
+      ],
+      "id": "cf43a361-6fc8-4439-a2ce-8cdfc72493eb",
+      "name": "Scene 1 OK?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sora-2-text-to-video\",\n  \"callBackUrl\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'https://3c43-93-170-37-176.ngrok-free.app') }}\",\n  \"input\": {\n    \"prompt\": \"{{ $('Prepare Scene 1').first().json.prompt }}\",\n    \"aspect_ratio\": \"portrait\",\n    \"n_frames\": \"10\",\n    \"remove_watermark\": true\n  }\n}",
+        "options": {}
+      },
+      "id": "546365ca-2753-4a77-82c9-62678502626f",
+      "name": "Scene 1 - Sora Fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2432,
+        728
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "655df765-0865-420a-bd13-4f78adbd8c38",
+      "name": "Wait Scene 1 Sora",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        2656,
+        728
+      ],
+      "webhookId": "scene1-sora-callback",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/recordInfo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.body.data.taskId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ccdfdcda-0fb6-47c6-960f-7267ead5124c",
+      "name": "Get Scene 1 Sora Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        2880,
+        728
+      ],
+      "typeVersion": 4.3,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.resultUrls[0] }}",
+        "options": {}
+      },
+      "id": "febf8f3f-da0c-4bfd-abd4-d8f53c4a25e0",
+      "name": "Download Scene 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        3552,
+        200
+      ],
+      "typeVersion": 4.3
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/shared_media/scene1_{{$('Prepare Scene 1').first().json.execution_id}}.mp4",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        3776,
+        200
+      ],
+      "id": "89884d4c-3bc9-46aa-8ca2-5cecfc3ad828",
+      "name": "Save Scene 1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Подготавливаем сцену 2 - процесс готовки\nconst prevScene = $('Prepare Scene 1').first().json;\nconst scene2 = prevScene.all_scenes[1];\n\nconst prompt = `Create a cinematic RECIPE video scene - COOKING PROCESS. CONTINUITY from: ${prevScene.last_frame}. ${scene2.visual_prompt}. Style: dynamic cooking shot, meat sizzling in pan, steam rising, oil splashing, warm golden lighting, close-up of cooking action. Duration: 10 seconds.`;\n\nreturn [{\n  json: {\n    scene_number: 2,\n    prompt: prompt.replace(/\\n/g, ' ').replace(/\\s+/g, ' ').trim(),\n    last_frame: scene2.last_frame,\n    previous_last_frame: prevScene.last_frame,\n    script: prevScene.script,\n    idea: prevScene.idea,\n    hook: prevScene.hook,\n    recipe_source: prevScene.recipe_source,\n    all_scenes: prevScene.all_scenes,\n    execution_id: prevScene.execution_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4000,
+        200
+      ],
+      "id": "9c039839-3a11-4005-9e53-df19377cc658",
+      "name": "Prepare Scene 2"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"grok-imagine/text-to-video\",\n  \"callBackUrl\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'https://3c43-93-170-37-176.ngrok-free.app') }}\",\n  \"input\": {\n    \"prompt\": \"{{ $json.prompt }}\",\n    \"aspect_ratio\": \"9:16\",\n    \"mode\": \"normal\",\n    \"duration\": \"10\"\n  }\n}",
+        "options": {}
+      },
+      "id": "efc84a23-8a1a-4631-8f60-403430ee3f84",
+      "name": "Scene 2 - Grok",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4224,
+        200
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "7648319f-2744-4579-af10-9d7dcbd6e35e",
+      "name": "Wait Scene 2",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        4672,
+        200
+      ],
+      "webhookId": "scene2-callback",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/recordInfo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.taskId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "cb97db82-80e0-41f8-9f90-a90d0d8fdbef",
+      "name": "Get Scene 2 Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        5120,
+        200
+      ],
+      "typeVersion": 4.3,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.code }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "id": "scene2-check"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        4448,
+        680
+      ],
+      "id": "01c00608-e7b1-4c09-a142-d6a417d67e23",
+      "name": "Scene 2 OK?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sora-2-text-to-video\",\n  \"callBackUrl\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'https://3c43-93-170-37-176.ngrok-free.app') }}\",\n  \"input\": {\n    \"prompt\": \"{{ $('Prepare Scene 2').first().json.prompt }}\",\n    \"aspect_ratio\": \"portrait\",\n    \"n_frames\": \"10\",\n    \"remove_watermark\": true\n  }\n}",
+        "options": {}
+      },
+      "id": "52341d2b-ddca-401c-b9da-b5e6b76c2245",
+      "name": "Scene 2 - Sora Fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4672,
+        704
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "98f2764a-6d00-45ab-b65f-f885a65e2745",
+      "name": "Wait Scene 2 Sora",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        4896,
+        704
+      ],
+      "webhookId": "scene2-sora-callback",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/recordInfo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.body.data.taskId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "227dbe65-c5e4-4bac-a68e-64abd8a6bc39",
+      "name": "Get Scene 2 Sora Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        5120,
+        704
+      ],
+      "typeVersion": 4.3,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.resultUrls[0] }}",
+        "options": {}
+      },
+      "id": "aacd36bf-5c74-49a8-8c16-293659a9bbff",
+      "name": "Download Scene 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        5792,
+        224
+      ],
+      "typeVersion": 4.3
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/shared_media/scene2_{{$('Prepare Scene 2').first().json.execution_id}}.mp4",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        6016,
+        224
+      ],
+      "id": "2ac58b5a-4e7c-4a09-8d34-d19b1f2ef355",
+      "name": "Save Scene 2"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Подготавливаем сцену 3 - готовое блюдо + реклама\nconst prevScene = $('Prepare Scene 2').first().json;\nconst scene3 = prevScene.all_scenes[2];\n\nconst prompt = `Create a cinematic RECIPE video scene - FINAL DISH. CONTINUITY from: ${prevScene.last_frame}. ${scene3.visual_prompt}. Style: beautifully plated finished meat dish, steam rising, garnish, professional food photography style, warm inviting lighting, hero shot of delicious meal. Duration: 10 seconds.`;\n\nreturn [{\n  json: {\n    scene_number: 3,\n    prompt: prompt.replace(/\\n/g, ' ').replace(/\\s+/g, ' ').trim(),\n    last_frame: scene3.last_frame,\n    previous_last_frame: prevScene.last_frame,\n    script: prevScene.script,\n    idea: prevScene.idea,\n    hook: prevScene.hook,\n    recipe_source: prevScene.recipe_source,\n    all_scenes: prevScene.all_scenes,\n    execution_id: prevScene.execution_id\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6240,
+        224
+      ],
+      "id": "17473627-257b-47c5-a198-3b0dfabfa5c0",
+      "name": "Prepare Scene 3"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"grok-imagine/text-to-video\",\n  \"callBackUrl\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'https://3c43-93-170-37-176.ngrok-free.app') }}\",\n  \"input\": {\n    \"prompt\": \"{{ $json.prompt }}\",\n    \"aspect_ratio\": \"9:16\",\n    \"mode\": \"normal\",\n    \"duration\": \"10\"\n  }\n}",
+        "options": {}
+      },
+      "id": "18f18c83-e21f-4070-bd7e-c68d0bb6b450",
+      "name": "Scene 3 - Grok",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6464,
+        224
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "5e5e97ba-95cb-45bc-bf52-fc7abd5159e0",
+      "name": "Wait Scene 3",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        6912,
+        224
+      ],
+      "webhookId": "scene3-callback",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/recordInfo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.taskId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ab87ada6-c561-4529-9431-035d590833dd",
+      "name": "Get Scene 3 Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        7360,
+        224
+      ],
+      "typeVersion": 4.3,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.code }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              },
+              "id": "scene3-check"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        6688,
+        728
+      ],
+      "id": "3270eb4e-2839-4cd5-b009-a2d4519bceeb",
+      "name": "Scene 3 OK?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.kie.ai/api/v1/jobs/createTask",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sora-2-text-to-video\",\n  \"callBackUrl\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'https://3c43-93-170-37-176.ngrok-free.app') }}\",\n  \"input\": {\n    \"prompt\": \"{{ $('Prepare Scene 3').first().json.prompt }}\",\n    \"aspect_ratio\": \"portrait\",\n    \"n_frames\": \"10\",\n    \"remove_watermark\": true\n  }\n}",
+        "options": {}
+      },
+      "id": "3b250a72-5f7b-4163-b3f3-84dfabed6bbc",
+      "name": "Scene 3 - Sora Fallback",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6912,
+        800
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "options": {}
+      },
+      "id": "47156260-18b6-451b-a5fd-15646462039c",
+      "name": "Wait Scene 3 Sora",
+      "type": "n8n-nodes-base.wait",
+      "position": [
+        7136,
+        800
+      ],
+      "webhookId": "scene3-sora-callback",
+      "typeVersion": 1.1
+    },
+    {
+      "parameters": {
+        "url": "https://api.kie.ai/api/v1/jobs/recordInfo",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "taskId",
+              "value": "={{ $json.body.data.taskId }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "2904c2f0-b530-43ab-8dd8-81ecb2176842",
+      "name": "Get Scene 3 Sora Info",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        7360,
+        800
+      ],
+      "typeVersion": 4.3,
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "ipZox2ok7w77keTB",
+          "name": "kieVlados"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.resultUrls[0] }}",
+        "options": {}
+      },
+      "id": "f276ee6d-22c3-4660-bf7b-d47e591145a2",
+      "name": "Download Scene 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        8032,
+        344
+      ],
+      "typeVersion": 4.3
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/shared_media/scene3_{{$('Prepare Scene 3').first().json.execution_id}}.mp4",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        8256,
+        344
+      ],
+      "id": "d0b3937c-b86a-439c-a9da-6854c7bc522c",
+      "name": "Save Scene 3"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Подготавливаем запрос на FFmpeg для склейки всех сцен\nconst execId = $('Prepare Scene 1').first().json.execution_id;\nconst script = $('Prepare Scene 1').first().json.script;\n\nreturn [{\n  json: {\n    scene1: `scene1_${execId}.mp4`,\n    scene2: `scene2_${execId}.mp4`,\n    scene3: `scene3_${execId}.mp4`,\n    output_name: `combined_${execId}.mp4`,\n    execution_id: execId,\n    script: script\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8480,
+        344
+      ],
+      "id": "4ee9d54a-3531-41ca-860a-55cf11e1f41f",
+      "name": "Prepare Concat"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ffmpeg-worker:5000/concat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"videos\": [\"{{ $json.scene1 }}\", \"{{ $json.scene2 }}\", \"{{ $json.scene3 }}\"],\n  \"output_name\": \"{{ $json.output_name }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        8704,
+        344
+      ],
+      "id": "796f9037-28fc-44eb-afac-247df5be0e39",
+      "name": "FFmpeg Concat Scenes"
+    },
+    {
+      "parameters": {
+        "resource": "speech",
+        "voice": {
+          "__rl": true,
+          "value": "IKne3meq5aSn9XLyUdCD",
+          "mode": "list",
+          "cachedResultName": "Charlie - Deep, Confident, Energetic"
+        },
+        "text": "={{ $('Prepare Concat').first().json.script }}",
+        "additionalOptions": {},
+        "requestOptions": {}
+      },
+      "type": "@elevenlabs/n8n-nodes-elevenlabs.elevenLabs",
+      "typeVersion": 1,
+      "position": [
+        8928,
+        416
+      ],
+      "id": "b4f88e79-e5cb-4ff6-a57f-5ae0e6e55962",
+      "name": "Generate Audio (ElevenLabs)",
+      "credentials": {
+        "elevenLabsApi": {
+          "id": "NkZHNuL2NUdwhiJH",
+          "name": "ElevenLabs account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/shared_media/audio_{{$('Prepare Concat').first().json.execution_id}}.mp3",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        9824,
+        320
+      ],
+      "id": "ba620c4d-439e-451d-93ea-c6fdd656be8d",
+      "name": "Save Audio"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/audio/transcriptions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "model",
+              "value": "whisper-1"
+            },
+            {
+              "name": "response_format",
+              "value": "srt"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        9152,
+        512
+      ],
+      "id": "e381c22d-8759-42b7-8e99-64f7eb4d200c",
+      "name": "Transcribe Audio (Whisper)",
+      "credentials": {
+        "openAiApi": {
+          "id": "1z8LrvLCPfaIcBG6",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "data",
+        "binaryPropertyName": "subs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        9376,
+        512
+      ],
+      "id": "458b369c-2976-4725-8792-da632d81348b",
+      "name": "Convert SRT to File"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/shared_media/subs_{{$('Prepare Concat').first().json.execution_id}}.srt",
+        "dataPropertyName": "subs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        9600,
+        512
+      ],
+      "id": "5737f3cb-8ec6-4c68-9840-d849b97b3389",
+      "name": "Save Subtitles"
+    },
+    {
+      "parameters": {
+        "numberInputs": 3
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        10048,
+        328
+      ],
+      "id": "2590d2af-9745-402f-a20f-690263f8e17f",
+      "name": "Wait All"
+    },
+    {
+      "parameters": {
+        "jsCode": "const execId = $('Prepare Concat').first().json.execution_id;\n\nreturn [{\n  json: {\n    video: `output/combined_${execId}.mp4`,\n    audio: `audio_${execId}.mp3`,\n    subtitles: `karaoke_${execId}.ass`,\n    output_name: `final_${execId}.mp4`,\n    subtitle_style: \"ass\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        10272,
+        344
+      ],
+      "id": "3cd24dc9-8c6b-4803-b412-11896ab64a5c",
+      "name": "Prepare Final Merge"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ffmpeg-worker:5000/merge",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"video\": \"{{ $json.video }}\",\n  \"audio\": \"{{ $json.audio }}\",\n  \"subtitles\": \"{{ $json.subtitles }}\",\n  \"output_name\": \"{{ $json.output_name }}\",\n  \"subtitle_style\": \"{{ $json.subtitle_style }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        10496,
+        344
+      ],
+      "id": "9523a055-9744-4bda-8c89-40cf4152083c",
+      "name": "FFmpeg Final Merge"
+    },
+    {
+      "parameters": {
+        "fileSelector": "=/shared_media/output/{{ $json.output_path.split('/').pop() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        10720,
+        344
+      ],
+      "id": "b041acbc-2ac4-4184-9546-4d12b00d70d9",
+      "name": "Read Final Video"
+    },
+    {
+      "parameters": {
+        "operation": "sendVideo",
+        "chatId": "516954455",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "=🎬 *{{ $('Parse Scenes JSON').first().json.idea }}*\n\n📊 Тренд: {{ $('Parse Scenes JSON').first().json.trend_reference }}\n🎯 Hook: {{ $('Parse Scenes JSON').first().json.hook }}\n\n🎞 3 сцены по 10 сек = 30 сек"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        10944,
+        344
+      ],
+      "id": "9fa81a1e-f920-40d2-a96a-0c20b757c6d5",
+      "name": "Send to Telegram",
+      "webhookId": "final-tg",
+      "credentials": {
+        "telegramApi": {
+          "id": "wwSpmoWNjOKMAL2q",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## 🎬 СМПК / Ложка Ложка Video Factory\n\n**3 категории:**\n1. **reaction** - абсурдные истории + 'а вот у нас...'\n2. **neuro** - WTF вопросы типа 'океан из мяса СМПК'\n3. **foodporn** - нарезка мяса, колбас\n\n**Формат:** 3×10сек = 30 сек + Караоке ASS",
+        "height": 220,
+        "width": 400,
+        "color": 4
+      },
+      "id": "3d22c497-7ee1-4a93-b06a-41eabf2b997d",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        0,
+        0
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://ffmpeg-worker:5000/srt-to-karaoke",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"srt_file\": \"subs_{{ $('Prepare Concat').first().json.execution_id }}.srt\",\n  \"output_name\": \"karaoke_{{ $('Prepare Concat').first().json.execution_id }}.ass\",\n  \"style\": {\n    \"font_name\": \"Arial\",\n    \"font_size\": 32,\n    \"primary_color\": \"00FFFF\",\n    \"karaoke_color\": \"FFFFFF\",\n    \"outline_color\": \"000000\",\n    \"outline_width\": 4,\n    \"shadow\": 2,\n    \"margin_v\": 350,\n    \"alignment\": 2,\n    \"bold\": 1\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        9824,
+        512
+      ],
+      "id": "b2b016d5-674c-4bb9-bbbe-91fc362add4e",
+      "name": "Convert to Karaoke ASS"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $json;\nconst errors = [];\nif (!data.idea) errors.push('idea');\nif (!data.script) errors.push('script');\nif (!Array.isArray(data.scenes) || data.scenes.length !== 3) errors.push('scenes');\nif (Array.isArray(data.scenes)) {\n  data.scenes.forEach((scene, index) => {\n    if (!scene.visual_prompt) errors.push(`scenes[${index}].visual_prompt`);\n    if (!scene.last_frame) errors.push(`scenes[${index}].last_frame`);\n  });\n}\nif (errors.length) {\n  throw new Error(`Invalid LLM output: missing ${errors.join(', ')}`);\n}\nreturn [{ json: data }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        176
+      ],
+      "id": "132c210a-373e-45cc-8884-16305dbdbf09",
+      "name": "Validate Scenes"
+    },
+    {
+      "parameters": {
+        "jsCode": "const taskId = $json.data?.taskId || $json.body?.data?.taskId;\nif (!taskId) throw new Error('Missing taskId from createTask');\nreturn [{ json: { taskId, scene1_taskId: taskId } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2208,
+        176
+      ],
+      "id": "71dd5caa-ab8d-4846-a8bc-cca1e3dd132d",
+      "name": "Store Scene 1 TaskId"
+    },
+    {
+      "parameters": {
+        "jsCode": "const received = $json.body?.data?.taskId || $json.body?.taskId || $json.taskId;\nif (!received) throw new Error('Missing callback taskId');\nreturn [{ json: { taskId: received } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2656,
+        176
+      ],
+      "id": "f6653163-a4f4-4cd6-ad79-e27358b9aaca",
+      "name": "Validate Scene 1 Callback"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json;\nlet resultJson;\ntry {\n  resultJson = JSON.parse(payload.data?.resultJson || '{}');\n} catch (e) {\n  resultJson = {};\n}\nconst resultUrls = resultJson.resultUrls || [];\nconst ready = resultUrls.length > 0;\nreturn [{ json: { ready, resultUrls, raw: payload } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3104,
+        176
+      ],
+      "id": "8c48f641-1857-4c42-a76a-6608920b3a2f",
+      "name": "Parse Scene 1 Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "scene1-ready"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3328,
+        176
+      ],
+      "id": "a610d759-f447-47a7-990a-ea44d2c00e4d",
+      "name": "Scene 1 Ready?"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3552,
+        392
+      ],
+      "id": "9aded14f-7742-4e30-98ef-53faa8d8e96c",
+      "name": "Wait Scene 1 Poll",
+      "webhookId": "1f7f815a-43ed-4346-b4b0-2e04a44fb842"
+    },
+    {
+      "parameters": {
+        "jsCode": "const taskId = $json.data?.taskId || $json.body?.data?.taskId;\nif (!taskId) throw new Error('Missing taskId from createTask');\nreturn [{ json: { taskId, scene2_taskId: taskId } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4448,
+        200
+      ],
+      "id": "74795653-36a3-476e-a849-0be6e8ebd00f",
+      "name": "Store Scene 2 TaskId"
+    },
+    {
+      "parameters": {
+        "jsCode": "const received = $json.body?.data?.taskId || $json.body?.taskId || $json.taskId;\nif (!received) throw new Error('Missing callback taskId');\nreturn [{ json: { taskId: received } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4896,
+        200
+      ],
+      "id": "585702ac-d191-4b71-b92d-809ac424657f",
+      "name": "Validate Scene 2 Callback"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json;\nlet resultJson;\ntry {\n  resultJson = JSON.parse(payload.data?.resultJson || '{}');\n} catch (e) {\n  resultJson = {};\n}\nconst resultUrls = resultJson.resultUrls || [];\nconst ready = resultUrls.length > 0;\nreturn [{ json: { ready, resultUrls, raw: payload } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5344,
+        128
+      ],
+      "id": "f5277fbc-68e2-4bed-95f5-354337c2346f",
+      "name": "Parse Scene 2 Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "scene2-ready"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5568,
+        128
+      ],
+      "id": "f43cf7bc-e01e-450e-9d93-be1a878008c0",
+      "name": "Scene 2 Ready?"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5792,
+        416
+      ],
+      "id": "fdb1cb75-fdb7-4559-815a-a9f200d64310",
+      "name": "Wait Scene 2 Poll",
+      "webhookId": "5550bb7e-7993-4936-8de3-74c20c30afae"
+    },
+    {
+      "parameters": {
+        "jsCode": "const taskId = $json.data?.taskId || $json.body?.data?.taskId;\nif (!taskId) throw new Error('Missing taskId from createTask');\nreturn [{ json: { taskId, scene3_taskId: taskId } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6688,
+        224
+      ],
+      "id": "e6454ff4-948d-4dda-a396-b648f8c4ff31",
+      "name": "Store Scene 3 TaskId"
+    },
+    {
+      "parameters": {
+        "jsCode": "const received = $json.body?.data?.taskId || $json.body?.taskId || $json.taskId;\nif (!received) throw new Error('Missing callback taskId');\nreturn [{ json: { taskId: received } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7136,
+        224
+      ],
+      "id": "863caf03-be6c-4232-b5c0-3a496517e2ed",
+      "name": "Validate Scene 3 Callback"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json;\nlet resultJson;\ntry {\n  resultJson = JSON.parse(payload.data?.resultJson || '{}');\n} catch (e) {\n  resultJson = {};\n}\nconst resultUrls = resultJson.resultUrls || [];\nconst ready = resultUrls.length > 0;\nreturn [{ json: { ready, resultUrls, raw: payload } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7584,
+        152
+      ],
+      "id": "034e5911-76bf-454d-bfc8-83bec2be6169",
+      "name": "Parse Scene 3 Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "scene3-ready"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7808,
+        152
+      ],
+      "id": "b4ee6904-b1f3-4e06-b3d2-a7f576d613c8",
+      "name": "Scene 3 Ready?"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        8032,
+        536
+      ],
+      "id": "8dada6e9-4e75-40a3-a71e-d82bb3b016d9",
+      "name": "Wait Scene 3 Poll",
+      "webhookId": "864b9c82-fdc3-451a-979b-5099dd588687"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json;\nlet resultJson;\ntry {\n  resultJson = JSON.parse(payload.data?.resultJson || '{}');\n} catch (e) {\n  resultJson = {};\n}\nconst resultUrls = resultJson.resultUrls || [];\nconst ready = resultUrls.length > 0;\nreturn [{ json: { ready, resultUrls, raw: payload } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3104,
+        728
+      ],
+      "id": "60df9046-6a6a-426a-a066-21596f84ff55",
+      "name": "Parse Scene 1 Sora Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "scene1-sora-ready"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3328,
+        728
+      ],
+      "id": "3dd7ea96-2cba-4471-94a9-d3df5d75377a",
+      "name": "Scene 1 Sora Ready?"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3552,
+        824
+      ],
+      "id": "fc013e35-70e2-4467-a8cb-66cf78b73e68",
+      "name": "Wait Scene 1 Sora Poll",
+      "webhookId": "2eed62e3-55c6-4634-9175-065f7a27fb13"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json;\nlet resultJson;\ntry {\n  resultJson = JSON.parse(payload.data?.resultJson || '{}');\n} catch (e) {\n  resultJson = {};\n}\nconst resultUrls = resultJson.resultUrls || [];\nconst ready = resultUrls.length > 0;\nreturn [{ json: { ready, resultUrls, raw: payload } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5344,
+        632
+      ],
+      "id": "af131c2d-8f2b-4cc6-8245-30e399baea82",
+      "name": "Parse Scene 2 Sora Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "scene2-sora-ready"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        5568,
+        632
+      ],
+      "id": "7fb36b81-dcd4-4842-a801-55bd8f42b4b6",
+      "name": "Scene 2 Sora Ready?"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5792,
+        752
+      ],
+      "id": "09425a05-b090-45a6-9954-a65c73a1826f",
+      "name": "Wait Scene 2 Sora Poll",
+      "webhookId": "528579ed-8127-4a14-ba47-2c6bc13490a0"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json;\nlet resultJson;\ntry {\n  resultJson = JSON.parse(payload.data?.resultJson || '{}');\n} catch (e) {\n  resultJson = {};\n}\nconst resultUrls = resultJson.resultUrls || [];\nconst ready = resultUrls.length > 0;\nreturn [{ json: { ready, resultUrls, raw: payload } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7584,
+        656
+      ],
+      "id": "1d6d9fd6-2d1c-4492-81d0-757112691fea",
+      "name": "Parse Scene 3 Sora Status"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.ready }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              },
+              "id": "scene3-sora-ready"
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        7808,
+        656
+      ],
+      "id": "9e971147-e2c4-445c-a9bd-eddb681ba2e3",
+      "name": "Scene 3 Sora Ready?"
+    },
+    {
+      "parameters": {
+        "amount": 15
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        8032,
+        848
+      ],
+      "id": "563aeaed-cac7-4928-bb16-be810f418b0a",
+      "name": "Wait Scene 3 Sora Poll",
+      "webhookId": "b06d8fdf-3fe4-45b1-b58f-29b5bb87589f"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking 'Execute workflow'": {
+      "main": [
+        [
+          {
+            "node": "Select Category",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Category": {
+      "main": [
+        [
+          {
+            "node": "Tavily Search Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tavily Search Trends": {
+      "main": [
+        [
+          {
+            "node": "Parse Trends",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Trends": {
+      "main": [
+        [
+          {
+            "node": "Generate 3-Scene Concept",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate 3-Scene Concept": {
+      "main": [
+        [
+          {
+            "node": "Parse Scenes JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scenes JSON": {
+      "main": [
+        [
+          {
+            "node": "Validate Scenes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Scene 1": {
+      "main": [
+        [
+          {
+            "node": "Scene 1 - Grok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 1 - Grok": {
+      "main": [
+        [
+          {
+            "node": "Store Scene 1 TaskId",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 1": {
+      "main": [
+        [
+          {
+            "node": "Validate Scene 1 Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scene 1 Info": {
+      "main": [
+        [
+          {
+            "node": "Parse Scene 1 Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 1 OK?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scene 1 - Sora Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 1 - Sora Fallback": {
+      "main": [
+        [
+          {
+            "node": "Wait Scene 1 Sora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 1 Sora": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 1 Sora Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scene 1 Sora Info": {
+      "main": [
+        [
+          {
+            "node": "Parse Scene 1 Sora Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Scene 1": {
+      "main": [
+        [
+          {
+            "node": "Save Scene 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Scene 1": {
+      "main": [
+        [
+          {
+            "node": "Prepare Scene 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Scene 2": {
+      "main": [
+        [
+          {
+            "node": "Scene 2 - Grok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 2 - Grok": {
+      "main": [
+        [
+          {
+            "node": "Store Scene 2 TaskId",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 2": {
+      "main": [
+        [
+          {
+            "node": "Validate Scene 2 Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scene 2 Info": {
+      "main": [
+        [
+          {
+            "node": "Parse Scene 2 Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 2 OK?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scene 2 - Sora Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 2 - Sora Fallback": {
+      "main": [
+        [
+          {
+            "node": "Wait Scene 2 Sora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 2 Sora": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 2 Sora Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scene 2 Sora Info": {
+      "main": [
+        [
+          {
+            "node": "Parse Scene 2 Sora Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Scene 2": {
+      "main": [
+        [
+          {
+            "node": "Save Scene 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Scene 2": {
+      "main": [
+        [
+          {
+            "node": "Prepare Scene 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Scene 3": {
+      "main": [
+        [
+          {
+            "node": "Scene 3 - Grok",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 3 - Grok": {
+      "main": [
+        [
+          {
+            "node": "Store Scene 3 TaskId",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 3": {
+      "main": [
+        [
+          {
+            "node": "Validate Scene 3 Callback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scene 3 Info": {
+      "main": [
+        [
+          {
+            "node": "Parse Scene 3 Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 3 OK?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scene 3 - Sora Fallback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 3 - Sora Fallback": {
+      "main": [
+        [
+          {
+            "node": "Wait Scene 3 Sora",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 3 Sora": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 3 Sora Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Scene 3 Sora Info": {
+      "main": [
+        [
+          {
+            "node": "Parse Scene 3 Sora Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Scene 3": {
+      "main": [
+        [
+          {
+            "node": "Save Scene 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Scene 3": {
+      "main": [
+        [
+          {
+            "node": "Prepare Concat",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Concat": {
+      "main": [
+        [
+          {
+            "node": "FFmpeg Concat Scenes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FFmpeg Concat Scenes": {
+      "main": [
+        [
+          {
+            "node": "Generate Audio (ElevenLabs)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait All",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Audio (ElevenLabs)": {
+      "main": [
+        [
+          {
+            "node": "Save Audio",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Transcribe Audio (Whisper)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Audio": {
+      "main": [
+        [
+          {
+            "node": "Wait All",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Transcribe Audio (Whisper)": {
+      "main": [
+        [
+          {
+            "node": "Convert SRT to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert SRT to File": {
+      "main": [
+        [
+          {
+            "node": "Save Subtitles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Subtitles": {
+      "main": [
+        [
+          {
+            "node": "Convert to Karaoke ASS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to Karaoke ASS": {
+      "main": [
+        [
+          {
+            "node": "Wait All",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Wait All": {
+      "main": [
+        [
+          {
+            "node": "Prepare Final Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Final Merge": {
+      "main": [
+        [
+          {
+            "node": "FFmpeg Final Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FFmpeg Final Merge": {
+      "main": [
+        [
+          {
+            "node": "Read Final Video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Final Video": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Scenes": {
+      "main": [
+        [
+          {
+            "node": "Prepare Scene 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Scene 1 TaskId": {
+      "main": [
+        [
+          {
+            "node": "Wait Scene 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Scene 1 Callback": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 1 Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scene 1 Status": {
+      "main": [
+        [
+          {
+            "node": "Scene 1 Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 1 Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Scene 1 Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 1 Poll": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 1 Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Scene 2 TaskId": {
+      "main": [
+        [
+          {
+            "node": "Wait Scene 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Scene 2 Callback": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 2 Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scene 2 Status": {
+      "main": [
+        [
+          {
+            "node": "Scene 2 Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 2 Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Scene 2 Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 2 Poll": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 2 Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Scene 3 TaskId": {
+      "main": [
+        [
+          {
+            "node": "Wait Scene 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Scene 3 Callback": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 3 Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scene 3 Status": {
+      "main": [
+        [
+          {
+            "node": "Scene 3 Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 3 Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Scene 3 Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 3 Poll": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 3 Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scene 1 Sora Status": {
+      "main": [
+        [
+          {
+            "node": "Scene 1 Sora Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 1 Sora Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Scene 1 Sora Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 1 Sora Poll": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 1 Sora Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scene 2 Sora Status": {
+      "main": [
+        [
+          {
+            "node": "Scene 2 Sora Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 2 Sora Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Scene 2 Sora Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 2 Sora Poll": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 2 Sora Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Scene 3 Sora Status": {
+      "main": [
+        [
+          {
+            "node": "Scene 3 Sora Ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scene 3 Sora Ready?": {
+      "main": [
+        [
+          {
+            "node": "Download Scene 3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait Scene 3 Sora Poll",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait Scene 3 Sora Poll": {
+      "main": [
+        [
+          {
+            "node": "Get Scene 3 Sora Info",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2a2de580-8ddf-4c1a-82de-f58050c01740",
+  "meta": {
+    "instanceId": "60037cf01196b4001917bf5d556f4983f5b532f0ef46937038584b4e2e04ff5f"
+  },
+  "id": "TimOFD1mfeo-hdLfzLL3N",
+  "tags": []
+}
