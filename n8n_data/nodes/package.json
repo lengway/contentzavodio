@@ -1,0 +1,8 @@
+{
+  "name": "installed-nodes",
+  "private": true,
+  "dependencies": {
+    "@elevenlabs/n8n-nodes-elevenlabs": "0.2.3",
+    "n8n-nodes-shell-commands-executor": "0.1.1"
+  }
+}

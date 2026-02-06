@@ -89,15 +89,21 @@ def merge_media():
             # Экранируем путь для FFmpeg filter
             subs_escaped = str(subs_full).replace("\\", "/").replace(":", "\\:")
             
-            # Стили субтитров
-            subtitle_styles = {
-                "default": f"subtitles='{subs_escaped}'",
-                "bold": f"subtitles='{subs_escaped}':force_style='FontSize=24,Bold=1'",
-                "outline": f"subtitles='{subs_escaped}':force_style='FontSize=24,BorderStyle=1,Outline=2,Shadow=1'",
-                "bottom": f"subtitles='{subs_escaped}':force_style='FontSize=22,Alignment=2,MarginV=30'",
-            }
+            # Определяем тип субтитров по расширению
+            is_ass = subtitles_path.lower().endswith('.ass')
             
-            filters.append(subtitle_styles.get(subtitle_style, subtitle_styles["default"]))
+            # Стили субтитров
+            if is_ass or subtitle_style == "ass":
+                # ASS субтитры - используем ass фильтр, стили уже внутри файла
+                filters.append(f"ass='{subs_escaped}'")
+            else:
+                subtitle_styles = {
+                    "default": f"subtitles='{subs_escaped}'",
+                    "bold": f"subtitles='{subs_escaped}':force_style='FontSize=24,Bold=1'",
+                    "outline": f"subtitles='{subs_escaped}':force_style='FontSize=24,BorderStyle=1,Outline=2,Shadow=1'",
+                    "bottom": f"subtitles='{subs_escaped}':force_style='FontSize=22,Alignment=2,MarginV=30'",
+                }
+                filters.append(subtitle_styles.get(subtitle_style, subtitle_styles["default"]))
         
         # Настройки кодирования
         if audio_path:
@@ -195,7 +201,12 @@ def concat_videos():
             "-f", "concat",
             "-safe", "0",
             "-i", str(list_file),
-            "-c", "copy",
+            "-c:v", "libx264",
+            "-preset", "medium", 
+            "-crf", "23",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-movflags", "+faststart",
             str(output_full)
         ]
         
@@ -446,8 +457,173 @@ def color_to_ass(color_name):
         "yellow": "00FFFF",
         "cyan": "FFFF00",
         "magenta": "FF00FF",
+        "orange": "0080FF",
     }
     return colors.get(color_name.lower(), "FFFFFF")
+
+
+def parse_srt_time(time_str):
+    """Парсинг времени SRT формата (00:00:00,000)"""
+    time_str = time_str.replace(',', '.')
+    parts = time_str.split(':')
+    hours = int(parts[0])
+    minutes = int(parts[1])
+    seconds = float(parts[2])
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def format_ass_time(seconds):
+    """Форматирование времени в ASS формат (H:MM:SS.cc)"""
+    hours = int(seconds // 3600)
+    minutes = int((seconds % 3600) // 60)
+    secs = seconds % 60
+    return f"{hours}:{minutes:02d}:{secs:05.2f}"
+
+
+def srt_to_ass_karaoke(srt_path, ass_path, style_config=None):
+    """
+    Конвертация SRT в ASS с караоке-эффектом
+    
+    style_config:
+        font_name: шрифт
+        font_size: размер
+        primary_color: цвет текста (BGR hex)
+        outline_color: цвет обводки
+        outline_width: толщина обводки
+        shadow: тень
+        margin_v: отступ снизу
+        alignment: позиция (5=центр, 2=низ-центр, 8=верх)
+    """
+    config = {
+        "font_name": "Arial",
+        "font_size": 18,
+        "primary_color": "00FFFF",  # Жёлтый (BGR)
+        "outline_color": "000000",  # Чёрный
+        "outline_width": 3,
+        "shadow": 1,
+        "margin_v": 120,  # Ниже центра, но не в самом низу
+        "alignment": 2,   # Низ-центр
+        "bold": 1,
+        "karaoke_color": "FFFFFF",  # Белый для уже прочитанного
+    }
+    if style_config:
+        config.update(style_config)
+    
+    # ASS header с красивым стилем
+    ass_header = f"""[Script Info]
+Title: Karaoke Subtitles
+ScriptType: v4.00+
+WrapStyle: 0
+ScaledBorderAndShadow: yes
+YCbCr Matrix: TV.709
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Karaoke,{config['font_name']},{config['font_size']},&H00{config['primary_color']},&H00{config['karaoke_color']},&H00{config['outline_color']},&H80000000,{config['bold']},0,0,0,100,100,0,0,1,{config['outline_width']},{config['shadow']},{config['alignment']},20,20,{config['margin_v']},1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    
+    # Парсим SRT
+    with open(srt_path, 'r', encoding='utf-8') as f:
+        srt_content = f.read()
+    
+    # Разбиваем на блоки
+    blocks = srt_content.strip().split('\n\n')
+    events = []
+    
+    for block in blocks:
+        lines = block.strip().split('\n')
+        if len(lines) >= 3:
+            # Парсим тайминг
+            time_line = lines[1]
+            if ' --> ' in time_line:
+                start_str, end_str = time_line.split(' --> ')
+                start_time = parse_srt_time(start_str.strip())
+                end_time = parse_srt_time(end_str.strip())
+                
+                # Текст субтитра
+                text = ' '.join(lines[2:])
+                
+                # Создаём караоке-эффект (слово за словом)
+                words = text.split()
+                if words:
+                    total_duration = end_time - start_time
+                    time_per_word = total_duration / len(words) * 100  # в сотых секунды
+                    
+                    # Караоке теги: \k - длительность в сотых секунды
+                    karaoke_text = ""
+                    for i, word in enumerate(words):
+                        # \kf для плавного заполнения
+                        karaoke_text += f"{{\\kf{int(time_per_word)}}}{word} "
+                    
+                    karaoke_text = karaoke_text.strip()
+                    
+                    # Добавляем fade in/out эффект
+                    fade_in = 150  # мс
+                    fade_out = 150  # мс
+                    karaoke_text = f"{{\\fad({fade_in},{fade_out})}}{karaoke_text}"
+                    
+                    events.append(
+                        f"Dialogue: 0,{format_ass_time(start_time)},{format_ass_time(end_time)},Karaoke,,0,0,0,,{karaoke_text}"
+                    )
+    
+    # Записываем ASS файл
+    with open(ass_path, 'w', encoding='utf-8') as f:
+        f.write(ass_header)
+        f.write('\n'.join(events))
+    
+    return ass_path
+
+
+@app.route("/srt-to-karaoke", methods=["POST"])
+def convert_srt_to_karaoke():
+    """
+    Конвертация SRT в ASS с караоке-эффектом
+    
+    JSON Body:
+    {
+        "srt_file": "путь к SRT файлу",
+        "output_name": "имя выходного ASS файла (опционально)",
+        "style": {
+            "font_name": "Arial",
+            "font_size": 18,
+            "primary_color": "00FFFF",
+            "outline_color": "000000",
+            "margin_v": 120
+        }
+    }
+    """
+    try:
+        data = request.get_json()
+        
+        srt_file = data.get("srt_file")
+        output_name = data.get("output_name", f"karaoke_{uuid.uuid4().hex[:8]}.ass")
+        style_config = data.get("style", {})
+        
+        if not srt_file:
+            return jsonify({"error": "srt_file is required"}), 400
+        
+        srt_full = SHARED_DIR / srt_file
+        if not srt_full.exists():
+            return jsonify({"error": f"SRT file not found: {srt_file}"}), 404
+        
+        ass_full = SHARED_DIR / output_name
+        
+        srt_to_ass_karaoke(str(srt_full), str(ass_full), style_config)
+        
+        return jsonify({
+            "success": True,
+            "ass_file": output_name,
+            "full_path": str(ass_full)
+        })
+        
+    except Exception as e:
+        logger.exception("Error converting SRT to karaoke")
+        return jsonify({"error": str(e)}), 500
 
 
 if __name__ == "__main__":

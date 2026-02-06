@@ -1,0 +1,15 @@
+{
+    "node": "n8n-nodes-command-executor.CommandExecutor",
+    "nodeVersion": "1.0",
+    "codexVersion": "1.0",
+    "categories": ["Development", "Utility"],
+    "resources": {
+        "credentialDocumentation": [],
+        "primaryDocumentation": [
+            {
+                "url": "https://github.com/your-repo/n8n-nodes-command-executor"
+            }
+        ]
+    },
+    "alias": ["shell", "bash", "terminal", "exec", "command"]
+}
