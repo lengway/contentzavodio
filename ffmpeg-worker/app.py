@@ -16,8 +16,24 @@ logger = logging.getLogger(__name__)
 
 # Директория для обмена файлами с n8n
 SHARED_DIR = Path("/shared_media")
-OUTPUT_DIR = SHARED_DIR / "output"
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+VIDEO_DIR = SHARED_DIR / "video"
+VOICE_DIR = SHARED_DIR / "voice"
+SUBS_DIR = SHARED_DIR / "subs"
+MUSIC_DIR = SHARED_DIR / "music"
+OUTPUT_DIR = SHARED_DIR / "out"
+
+# Создаем все папки
+for dir_path in [VIDEO_DIR, VOICE_DIR, SUBS_DIR, MUSIC_DIR, OUTPUT_DIR]:
+    dir_path.mkdir(parents=True, exist_ok=True)
+
+
+def get_random_music():
+    """Получить случайный музыкальный файл из папки music"""
+    music_files = list(MUSIC_DIR.glob("*.mp3")) + list(MUSIC_DIR.glob("*.wav")) + list(MUSIC_DIR.glob("*.m4a"))
+    if music_files:
+        import random
+        return random.choice(music_files)
+    return None
 
 
 @app.route("/health", methods=["GET"])
@@ -29,16 +45,19 @@ def health():
 @app.route("/merge", methods=["POST"])
 def merge_media():
     """
-    Склеивание видео, аудио и субтитров
+    Склеивание видео, аудио, субтитров и фоновой музыки
     
     JSON Body:
     {
         "video": "путь к видео файлу (относительно /shared_media)",
-        "audio": "путь к аудио файлу (опционально)",
+        "audio": "путь к аудио файлу (озвучка, опционально)",
         "subtitles": "путь к файлу субтитров .srt/.ass (опционально)",
         "output_name": "имя выходного файла (опционально)",
         "subtitle_style": "стиль субтитров (опционально): default, bold, outline",
-        "audio_volume": "громкость аудио 0.0-2.0 (опционально, по умолчанию 1.0)"
+        "audio_volume": "громкость озвучки 0.0-2.0 (по умолчанию 1.3)",
+        "video_volume": "громкость видео 0.0-2.0 (по умолчанию 1.2)",
+        "music_volume": "громкость фоновой музыки 0.0-2.0 (по умолчанию 0.15)",
+        "add_music": "добавить рандомную фоновую музыку (true/false, по умолчанию true)"
     }
     """
     try:
@@ -52,7 +71,10 @@ def merge_media():
         subtitles_path = data.get("subtitles")
         output_name = data.get("output_name", f"output_{uuid.uuid4().hex[:8]}.mp4")
         subtitle_style = data.get("subtitle_style", "default")
-        audio_volume = float(data.get("audio_volume", 1.0))
+        audio_volume = float(data.get("audio_volume", 1.3))  # Громче озвучка
+        video_volume = float(data.get("video_volume", 1.2))  # Громче видео
+        music_volume = float(data.get("music_volume", 0.15))  # Тише музыка
+        add_music = data.get("add_music", True)
         
         if not video_path:
             return jsonify({"error": "Video path is required"}), 400
@@ -64,21 +86,39 @@ def merge_media():
         if not video_full.exists():
             return jsonify({"error": f"Video file not found: {video_path}"}), 404
         
+        # Получаем рандомную музыку если нужно
+        music_file = None
+        if add_music:
+            music_file = get_random_music()
+            logger.info(f"Selected background music: {music_file}")
+        
         # Строим FFmpeg команду
         cmd = ["ffmpeg", "-y"]
         
         # Входное видео
         cmd.extend(["-i", str(video_full)])
         
-        # Входное аудио (если есть)
+        input_index = 1
+        voice_index = None
+        music_index = None
+        
+        # Входное аудио/озвучка (если есть)
         if audio_path:
             audio_full = SHARED_DIR / audio_path
             if not audio_full.exists():
                 return jsonify({"error": f"Audio file not found: {audio_path}"}), 404
             cmd.extend(["-i", str(audio_full)])
+            voice_index = input_index
+            input_index += 1
         
-        # Фильтры
-        filters = []
+        # Фоновая музыка (если есть)
+        if music_file:
+            cmd.extend(["-i", str(music_file)])
+            music_index = input_index
+            input_index += 1
+        
+        # Видео фильтры
+        video_filters = []
         
         # Субтитры (если есть)
         if subtitles_path:
@@ -86,16 +126,11 @@ def merge_media():
             if not subs_full.exists():
                 return jsonify({"error": f"Subtitles file not found: {subtitles_path}"}), 404
             
-            # Экранируем путь для FFmpeg filter
             subs_escaped = str(subs_full).replace("\\", "/").replace(":", "\\:")
-            
-            # Определяем тип субтитров по расширению
             is_ass = subtitles_path.lower().endswith('.ass')
             
-            # Стили субтитров
             if is_ass or subtitle_style == "ass":
-                # ASS субтитры - используем ass фильтр, стили уже внутри файла
-                filters.append(f"ass='{subs_escaped}'")
+                video_filters.append(f"ass='{subs_escaped}'")
             else:
                 subtitle_styles = {
                     "default": f"subtitles='{subs_escaped}'",
@@ -103,22 +138,66 @@ def merge_media():
                     "outline": f"subtitles='{subs_escaped}':force_style='FontSize=24,BorderStyle=1,Outline=2,Shadow=1'",
                     "bottom": f"subtitles='{subs_escaped}':force_style='FontSize=22,Alignment=2,MarginV=30'",
                 }
-                filters.append(subtitle_styles.get(subtitle_style, subtitle_styles["default"]))
+                video_filters.append(subtitle_styles.get(subtitle_style, subtitle_styles["default"]))
         
-        # Настройки кодирования
-        if audio_path:
-            # Заменяем аудио дорожку
-            cmd.extend(["-map", "0:v:0", "-map", "1:a:0"])
-            if audio_volume != 1.0:
-                cmd.extend(["-af", f"volume={audio_volume}"])
+        # Построение filter_complex для микширования аудио
+        filter_complex_parts = []
+        audio_streams_to_mix = []
+        
+        # Видео-фильтр
+        if video_filters:
+            filter_complex_parts.append(f"[0:v]{','.join(video_filters)}[vout]")
+            video_output = "[vout]"
+        else:
+            video_output = "0:v"
+        
+        # Аудио из видео (если есть)
+        if video_has_audio(str(video_full)):
+            filter_complex_parts.append(f"[0:a]volume={video_volume}[video_audio]")
+            audio_streams_to_mix.append("[video_audio]")
+        
+        # Озвучка
+        if voice_index is not None:
+            filter_complex_parts.append(f"[{voice_index}:a]volume={audio_volume}[voice_audio]")
+            audio_streams_to_mix.append("[voice_audio]")
+        
+        # Фоновая музыка (зацикливаем если короче видео)
+        if music_index is not None:
+            # Получаем длину видео
+            video_duration = get_video_duration(str(video_full))
+            if video_duration:
+                # Зацикливаем музыку и обрезаем по длине видео
+                filter_complex_parts.append(
+                    f"[{music_index}:a]aloop=loop=-1:size=2e+09,atrim=0:{video_duration},volume={music_volume}[music_audio]"
+                )
+            else:
+                filter_complex_parts.append(f"[{music_index}:a]volume={music_volume}[music_audio]")
+            audio_streams_to_mix.append("[music_audio]")
+        
+        # Микшируем все аудио потоки
+        if len(audio_streams_to_mix) > 1:
+            inputs_str = "".join(audio_streams_to_mix)
+            filter_complex_parts.append(f"{inputs_str}amix=inputs={len(audio_streams_to_mix)}:duration=first:dropout_transition=2[aout]")
+            audio_output = "[aout]"
+        elif len(audio_streams_to_mix) == 1:
+            # Переименовываем единственный поток в [aout]
+            last_stream = audio_streams_to_mix[0]
+            audio_output = last_stream
+        else:
+            audio_output = None
+        
+        # Собираем filter_complex
+        if filter_complex_parts:
+            cmd.extend(["-filter_complex", ";".join(filter_complex_parts)])
+        
+        # Маппинг потоков
+        if video_filters:
+            cmd.extend(["-map", video_output])
         else:
             cmd.extend(["-map", "0:v:0"])
-            if video_has_audio(str(video_full)):
-                cmd.extend(["-map", "0:a:0?"])
         
-        # Применяем видео фильтры
-        if filters:
-            cmd.extend(["-vf", ",".join(filters)])
+        if audio_output:
+            cmd.extend(["-map", audio_output])
         
         # Кодеки
         cmd.extend([
@@ -138,14 +217,14 @@ def merge_media():
             cmd,
             capture_output=True,
             text=True,
-            timeout=3600  # 1 час таймаут
+            timeout=3600
         )
         
         if result.returncode != 0:
             logger.error(f"FFmpeg error: {result.stderr}")
             return jsonify({
                 "error": "FFmpeg processing failed",
-                "details": result.stderr[-2000:]  # Последние 2000 символов ошибки
+                "details": result.stderr[-2000:]
             }), 500
         
         # Получаем информацию о выходном файле
@@ -153,8 +232,9 @@ def merge_media():
         
         return jsonify({
             "success": True,
-            "output_path": f"output/{output_name}",
+            "output_path": f"out/{output_name}",
             "full_path": str(output_full),
+            "music_used": str(music_file.name) if music_file else None,
             "info": output_info
         })
         
@@ -172,7 +252,7 @@ def concat_videos():
     
     JSON Body:
     {
-        "videos": ["video1.mp4", "video2.mp4", ...],
+        "videos": ["video/video1.mp4", "video/video2.mp4", ...],
         "output_name": "имя выходного файла (опционально)"
     }
     """
@@ -225,7 +305,7 @@ def concat_videos():
         
         return jsonify({
             "success": True,
-            "output_path": f"output/{output_name}",
+            "output_path": f"out/{output_name}",
             "full_path": str(output_full)
         })
         
@@ -311,7 +391,7 @@ def add_subtitles_only():
         
         return jsonify({
             "success": True,
-            "output_path": f"output/{output_name}",
+            "output_path": f"out/{output_name}",
             "full_path": str(output_full)
         })
         
@@ -425,6 +505,23 @@ def video_has_audio(video_path):
         return bool(result.stdout.strip())
     except:
         return False
+
+
+def get_video_duration(video_path):
+    """Получение длительности видео в секундах"""
+    try:
+        cmd = [
+            "ffprobe", "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            video_path
+        ]
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        if result.returncode == 0 and result.stdout.strip():
+            return float(result.stdout.strip())
+        return None
+    except:
+        return None
 
 
 def get_media_info(file_path):

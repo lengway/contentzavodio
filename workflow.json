@@ -14,7 +14,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Выбираем категорию рецепта (1-3)\nconst categoryNum = Math.floor(Math.random() * 3) + 1;\n\nconst categories = {\n  1: {\n    name: \"quick_recipe\",\n    searchQuery: \"быстрый рецепт из говядины свинины колбасы 5 минут простой рецепт мясо\",\n    tone: \"energetic_helpful\",\n    description: \"БЫСТРЫЙ РЕЦЕПТ - простое блюдо из мяса за 5-10 минут. Показываем процесс готовки пошагово. В конце - 'А качественное мясо для этого рецепта покупайте в Ложка Ложка!' или 'Мясо СМПК - идеально для этого блюда!'\"\n  },\n  2: {\n    name: \"comfort_food\",\n    searchQuery: \"домашний рецепт мясо котлеты пельмени сосиски колбаса семейный ужин\",\n    tone: \"warm_cozy\",\n    description: \"ДОМАШНЯЯ КЛАССИКА - любимые мясные блюда: котлеты, пельмени, мясо по-французски. Уютная атмосфера, семейный стол. Финал: 'Готовая еда ждёт вас в кафе Ложка Ложка - как дома, только вкуснее!'\"\n  },\n  3: {\n    name: \"life_hack\",\n    searchQuery: \"лайфхак мясо кулинарный совет как приготовить стейк сочное мясо секрет\",\n    tone: \"smart_tips\",\n    description: \"ЛАЙФХАК - секреты приготовления мяса: как сделать стейк сочным, как правильно жарить котлеты. Полезные советы + 'Секрет №1 - качественное мясо от СМПК!'\"\n  }\n};\n\nconst selected = categories[categoryNum];\n\nreturn [{\n  json: {\n    categoryNum,\n    category: selected.name,\n    searchQuery: selected.searchQuery,\n    tone: selected.tone,\n    description: selected.description\n  }\n}];"
+        "jsCode": "// Выбираем категорию рецепта (1-4)\nconst categoryNum = Math.floor(Math.random() * 4) + 1;\n\nconst categories = {\n  1: {\n    name: \"quick_recipe\",\n    searchQuery: \"быстрый рецепт из говядины свинины колбасы 5 минут простой рецепт мясо\",\n    tone: \"energetic_helpful\",\n    description: \"БЫСТРЫЙ РЕЦЕПТ - простое блюдо из мяса за 5-10 минут. Показываем процесс готовки пошагово. В конце - 'А качественное мясо для этого рецепта покупайте в Ложка Ложка!' или 'Мясо СМПК - идеально для этого блюда!'\"\n  },\n  2: {\n    name: \"comfort_food\",\n    searchQuery: \"домашний рецепт мясо котлеты пельмени сосиски колбаса семейный ужин\",\n    tone: \"warm_cozy\",\n    description: \"ДОМАШНЯЯ КЛАССИКА - любимые мясные блюда: котлеты, пельмени, мясо по-французски. Уютная атмосфера, семейный стол. Финал: 'Готовая еда ждёт вас в кафе Ложка Ложка - как дома, только вкуснее!'\"\n  },\n  3: {\n    name: \"life_hack\",\n    searchQuery: \"лайфхак мясо кулинарный совет как приготовить стейк сочное мясо секрет\",\n    tone: \"smart_tips\",\n    description: \"ЛАЙФХАК - секреты приготовления мяса: как сделать стейк сочным, как правильно жарить котлеты. Полезные советы + 'Секрет №1 - качественное мясо от СМПК!'\"\n  },\n  4: {\n    name: \"bald_chef\",\n    searchQuery: \"праздничное блюдо из мяса рецепт россия 23 февраля 8 марта новый год масленица пасха день победы\",\n    tone: \"friendly_chef\",\n    description: \"ЛЫСЫЙ ПОВАР - харизматичный лысый повар с животиком готовит праздничное мясное блюдо. Привязка к российским праздникам и трендам: Новый год, 23 февраля, 8 марта, Масленица, Пасха, День Победы. Тёплая атмосфера, шутки повара. Финал: 'А за мясом для праздничного стола - в Ложка Ложка!'\"\n  }\n};\n\nconst selected = categories[categoryNum];\n\nreturn [{\n  json: {\n    categoryNum,\n    category: selected.name,\n    searchQuery: selected.searchQuery,\n    tone: selected.tone,\n    description: selected.description\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -71,7 +71,7 @@
               "content": "You are a professional food content creator for Russian meat company.\n\n**КЛИЕНТ (ОЧЕНЬ ВАЖНО!):**\n- **СМПК** (Завод мясной продукции, Сергиев Посад) - производитель качественного мяса и колбас\n- **Ложка Ложка** - сеть кафе/готовой еды СМПК (25 точек с ТВ-экранами)\n- В КОНЦЕ КАЖДОГО ролика - нативная реклама СМПК или Ложка Ложка!\n\n**ЦЕЛЬ КОНТЕНТА:**\n- аппетитные видео-рецепты для трансляции в точках продаж\n- показываем процесс готовки мясных блюд\n- визуальная вкусность + пошаговость\n- в финале - нативная интеграция бренда\n\n**СТИЛЬ:** Аппетитный, понятный, полезный контент про рецепты.\nYou always return strictly valid JSON and nothing else.\nRespond in Russian for scripts, English for visual_prompt fields."
             },
             {
-              "content": "=Create an APPETIZING 30-second RECIPE video for СМПК / Ложка Ложка. This will play on in-store TV screens.\n\n**Category:** {{$json.category}}\n**Tone:** {{$json.tone}}\n**Description:** {{$json.description}}\n\n**Найденный рецепт/идея:**\n{{$json.tavilyAnswer}}\n\n---\n\n**КАТЕГОРИИ РЕЦЕПТОВ:**\n\n**quick_recipe** - БЫСТРЫЙ РЕЦЕПТ:\n- Простое мясное блюдо за 5-10 минут\n- Пошаговый процесс: ингредиенты → готовка → результат\n- Финал: 'Качественное мясо для этого рецепта - в Ложка Ложка!'\n\n**comfort_food** - ДОМАШНЯЯ КЛАССИКА:\n- Любимые семейные блюда: котлеты, пельмени, мясо по-французски\n- Уютная атмосфера, аппетитные крупные планы\n- Финал: 'Нет времени готовить? В кафе Ложка Ложка всё уже готово!'\n\n**life_hack** - КУЛИНАРНЫЙ ЛАЙФХАК:\n- Секреты приготовления мяса\n- Советы от шефа: как сделать мясо сочным\n- Финал: 'Главный секрет - качественное мясо от СМПК!'\n\n---\n\n**CRITICAL:**\n1. 3 сцены по 10 секунд = 30 сек\n2. Сцена 1: Ингредиенты/подготовка\n3. Сцена 2: Процесс готовки\n4. Сцена 3: Готовое блюдо + НАТИВНАЯ РЕКЛАМА СМПК или Ложка Ложка\n5. Визуал должен быть понятен без звука\n\nReturn JSON:\n{\n  \"idea\": \"название рецепта\",\n  \"script\": \"текст озвучки 30 сек, финал с упоминанием СМПК/Ложка Ложка\",\n  \"hook\": \"почему зацепит\",\n  \"recipe_source\": \"откуда рецепт\",\n  \"scenes\": [\n    {\n      \"scene_number\": 1,\n      \"duration\": 10,\n      \"visual_prompt\": \"cinematic food preparation shot, raw ingredients, meat, 10 seconds, detailed description in English\",\n      \"description_ru\": \"ингредиенты и подготовка\",\n      \"last_frame\": \"last frame for continuity\"\n    },\n    {\n      \"scene_number\": 2,\n      \"duration\": 10,\n      \"visual_prompt\": \"STARTS with [last_frame from scene 1], cooking process, sizzling, steam, 10 seconds\",\n      \"description_ru\": \"процесс готовки\",\n      \"last_frame\": \"last frame\"\n    },\n    {\n      \"scene_number\": 3,\n      \"duration\": 10,\n      \"visual_prompt\": \"STARTS with [last_frame from scene 2], FINISHED DISH, plating, steam rising, appetizing final shot, 10 seconds\",\n      \"description_ru\": \"готовое блюдо + реклама\",\n      \"last_frame\": \"final frame with dish\"\n    }\n  ]\n}"
+              "content": "=Create an APPETIZING 30-second RECIPE video for СМПК / Ложка Ложка. This will play on in-store TV screens.\n\n**Category:** {{$json.category}}\n**Tone:** {{$json.tone}}\n**Description:** {{$json.description}}\n\n**Найденный рецепт/идея:**\n{{$json.tavilyAnswer}}\n\n---\n\n**КАТЕГОРИИ РЕЦЕПТОВ:**\n\n**quick_recipe** - БЫСТРЫЙ РЕЦЕПТ:\n- Простое мясное блюдо за 5-10 минут\n- Пошаговый процесс: ингредиенты → готовка → результат\n- Финал: 'Качественное мясо для этого рецепта - в Ложка Ложка!'\n\n**comfort_food** - ДОМАШНЯЯ КЛАССИКА:\n- Любимые семейные блюда: котлеты, пельмени, мясо по-французски\n- Уютная атмосфера, аппетитные крупные планы\n- Финал: 'Нет времени готовить? В кафе Ложка Ложка всё уже готово!'\n\n**life_hack** - КУЛИНАРНЫЙ ЛАЙФХАК:\n- Секреты приготовления мяса\n- Советы от шефа: как сделать мясо сочным\n- Финал: 'Главный секрет - качественное мясо от СМПК!'\n\n**bald_chef** - ЛЫСЫЙ ПОВАР:\n- Харизматичный лысый повар с животиком готовит праздничное мясное блюдо\n- ОБЯЗАТЕЛЬНО привязка к российскому празднику (Новый год, 23 февраля, 8 марта, Масленица, Пасха, День Победы)\n- Тёплая дружелюбная атмосфера, повар общается со зрителем\n- Visual: bald middle-aged chef with belly, friendly smile, professional kitchen\n- Финал: 'За мясом для праздничного стола - в Ложка Ложка!'\n\n---\n\n**CRITICAL:**\n1. 3 сцены по 10 секунд = 30 сек\n2. Сцена 1: Ингредиенты/подготовка\n3. Сцена 2: Процесс готовки\n4. Сцена 3: Готовое блюдо + НАТИВНАЯ РЕКЛАМА СМПК или Ложка Ложка\n5. Визуал должен быть понятен без звука\n6. Если категория bald_chef - в visual_prompt ОБЯЗАТЕЛЬНО добавь 'bald middle-aged chef with belly cooking'\n\nReturn JSON:\n{\n  \"idea\": \"название рецепта\",\n  \"script\": \"текст озвучки 30 сек, финал с упоминанием СМПК/Ложка Ложка\",\n  \"hook\": \"почему зацепит\",\n  \"recipe_source\": \"откуда рецепт\",\n  \"holiday_reference\": \"какой праздник (только для bald_chef)\",\n  \"scenes\": [\n    {\n      \"scene_number\": 1,\n      \"duration\": 10,\n      \"visual_prompt\": \"cinematic food preparation shot, raw ingredients, meat, 10 seconds, detailed description in English\",\n      \"description_ru\": \"ингредиенты и подготовка\",\n      \"last_frame\": \"last frame for continuity\"\n    },\n    {\n      \"scene_number\": 2,\n      \"duration\": 10,\n      \"visual_prompt\": \"STARTS with [last_frame from scene 1], cooking process, sizzling, steam, 10 seconds\",\n      \"description_ru\": \"процесс готовки\",\n      \"last_frame\": \"last frame\"\n    },\n    {\n      \"scene_number\": 3,\n      \"duration\": 10,\n      \"visual_prompt\": \"STARTS with [last_frame from scene 2], FINISHED DISH, plating, steam rising, appetizing final shot, 10 seconds\",\n      \"description_ru\": \"готовое блюдо + реклама\",\n      \"last_frame\": \"final frame with dish\"\n    }\n  ]\n}"
             }
           ]
         },
@@ -315,7 +315,7 @@
     {
       "parameters": {
         "operation": "write",
-        "fileName": "=/shared_media/scene1_{{$('Prepare Scene 1').first().json.execution_id}}.mp4",
+        "fileName": "=/shared_media/video/scene1_{{$('Prepare Scene 1').first().json.execution_id}}.mp4",
         "options": {}
       },
       "type": "n8n-nodes-base.readWriteFile",
@@ -536,7 +536,7 @@
     {
       "parameters": {
         "operation": "write",
-        "fileName": "=/shared_media/scene2_{{$('Prepare Scene 2').first().json.execution_id}}.mp4",
+        "fileName": "=/shared_media/video/scene2_{{$('Prepare Scene 2').first().json.execution_id}}.mp4",
         "options": {}
       },
       "type": "n8n-nodes-base.readWriteFile",
@@ -757,7 +757,7 @@
     {
       "parameters": {
         "operation": "write",
-        "fileName": "=/shared_media/scene3_{{$('Prepare Scene 3').first().json.execution_id}}.mp4",
+        "fileName": "=/shared_media/video/scene3_{{$('Prepare Scene 3').first().json.execution_id}}.mp4",
         "options": {}
       },
       "type": "n8n-nodes-base.readWriteFile",
@@ -771,7 +771,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Подготавливаем запрос на FFmpeg для склейки всех сцен\nconst execId = $('Prepare Scene 1').first().json.execution_id;\nconst script = $('Prepare Scene 1').first().json.script;\n\nreturn [{\n  json: {\n    scene1: `scene1_${execId}.mp4`,\n    scene2: `scene2_${execId}.mp4`,\n    scene3: `scene3_${execId}.mp4`,\n    output_name: `combined_${execId}.mp4`,\n    execution_id: execId,\n    script: script\n  }\n}];"
+        "jsCode": "// Подготавливаем запрос на FFmpeg для склейки всех сцен\nconst execId = $('Prepare Scene 1').first().json.execution_id;\nconst script = $('Prepare Scene 1').first().json.script;\n\nreturn [{\n  json: {\n    scene1: `video/scene1_${execId}.mp4`,\n    scene2: `video/scene2_${execId}.mp4`,\n    scene3: `video/scene3_${execId}.mp4`,\n    output_name: `combined_${execId}.mp4`,\n    execution_id: execId,\n    script: script\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -831,7 +831,7 @@
     {
       "parameters": {
         "operation": "write",
-        "fileName": "=/shared_media/audio_{{$('Prepare Concat').first().json.execution_id}}.mp3",
+        "fileName": "=/shared_media/voice/audio_{{$('Prepare Concat').first().json.execution_id}}.mp3",
         "options": {}
       },
       "type": "n8n-nodes-base.readWriteFile",
@@ -904,7 +904,7 @@
     {
       "parameters": {
         "operation": "write",
-        "fileName": "=/shared_media/subs_{{$('Prepare Concat').first().json.execution_id}}.srt",
+        "fileName": "=/shared_media/subs/subs_{{$('Prepare Concat').first().json.execution_id}}.srt",
         "dataPropertyName": "subs",
         "options": {}
       },
@@ -932,7 +932,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const execId = $('Prepare Concat').first().json.execution_id;\n\nreturn [{\n  json: {\n    video: `output/combined_${execId}.mp4`,\n    audio: `audio_${execId}.mp3`,\n    subtitles: `karaoke_${execId}.ass`,\n    output_name: `final_${execId}.mp4`,\n    subtitle_style: \"ass\"\n  }\n}];"
+        "jsCode": "const execId = $('Prepare Concat').first().json.execution_id;\n\nreturn [{\n  json: {\n    video: `out/combined_${execId}.mp4`,\n    audio: `voice/audio_${execId}.mp3`,\n    subtitles: `subs/karaoke_${execId}.ass`,\n    output_name: `final_${execId}.mp4`,\n    subtitle_style: \"ass\",\n    audio_volume: 1.3,\n    video_volume: 1.2,\n    music_volume: 0.15,\n    add_music: true\n  }\n}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -949,7 +949,7 @@
         "url": "http://ffmpeg-worker:5000/merge",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"video\": \"{{ $json.video }}\",\n  \"audio\": \"{{ $json.audio }}\",\n  \"subtitles\": \"{{ $json.subtitles }}\",\n  \"output_name\": \"{{ $json.output_name }}\",\n  \"subtitle_style\": \"{{ $json.subtitle_style }}\"\n}",
+        "jsonBody": "={\n  \"video\": \"{{ $json.video }}\",\n  \"audio\": \"{{ $json.audio }}\",\n  \"subtitles\": \"{{ $json.subtitles }}\",\n  \"output_name\": \"{{ $json.output_name }}\",\n  \"subtitle_style\": \"{{ $json.subtitle_style }}\",\n  \"audio_volume\": {{ $json.audio_volume }},\n  \"video_volume\": {{ $json.video_volume }},\n  \"music_volume\": {{ $json.music_volume }},\n  \"add_music\": {{ $json.add_music }}\n}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
@@ -963,7 +963,7 @@
     },
     {
       "parameters": {
-        "fileSelector": "=/shared_media/output/{{ $json.output_path.split('/').pop() }}",
+        "fileSelector": "=/shared_media/out/{{ $json.output_path.split('/').pop() }}",
         "options": {}
       },
       "type": "n8n-nodes-base.readWriteFile",
@@ -1002,8 +1002,8 @@
     },
     {
       "parameters": {
-        "content": "## 🎬 СМПК / Ложка Ложка Video Factory\n\n**3 категории:**\n1. **reaction** - абсурдные истории + 'а вот у нас...'\n2. **neuro** - WTF вопросы типа 'океан из мяса СМПК'\n3. **foodporn** - нарезка мяса, колбас\n\n**Формат:** 3×10сек = 30 сек + Караоке ASS",
-        "height": 220,
+        "content": "## 🎬 СМПК / Ложка Ложка Video Factory\n\n**4 категории:**\n1. **quick_recipe** - быстрые рецепты за 5-10 мин\n2. **comfort_food** - домашняя классика\n3. **life_hack** - кулинарные лайфхаки\n4. **bald_chef** - лысый повар + праздники 🎉\n\n**Структура папок:**\n- video/ → сцены\n- voice/ → озвучка\n- subs/ → субтитры\n- music/ → фоновая музыка (рандом)\n- out/ → готовые ролики\n\n**Формат:** 3×10сек = 30 сек + Караоке ASS + Музыка",
+        "height": 280,
         "width": 400,
         "color": 4
       },
@@ -1022,7 +1022,7 @@
         "url": "http://ffmpeg-worker:5000/srt-to-karaoke",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={\n  \"srt_file\": \"subs_{{ $('Prepare Concat').first().json.execution_id }}.srt\",\n  \"output_name\": \"karaoke_{{ $('Prepare Concat').first().json.execution_id }}.ass\",\n  \"style\": {\n    \"font_name\": \"Arial\",\n    \"font_size\": 32,\n    \"primary_color\": \"00FFFF\",\n    \"karaoke_color\": \"FFFFFF\",\n    \"outline_color\": \"000000\",\n    \"outline_width\": 4,\n    \"shadow\": 2,\n    \"margin_v\": 350,\n    \"alignment\": 2,\n    \"bold\": 1\n  }\n}",
+        "jsonBody": "={\n  \"srt_file\": \"subs/subs_{{ $('Prepare Concat').first().json.execution_id }}.srt\",\n  \"output_name\": \"subs/karaoke_{{ $('Prepare Concat').first().json.execution_id }}.ass\",\n  \"style\": {\n    \"font_name\": \"Arial\",\n    \"font_size\": 32,\n    \"primary_color\": \"00FFFF\",\n    \"karaoke_color\": \"FFFFFF\",\n    \"outline_color\": \"000000\",\n    \"outline_width\": 4,\n    \"shadow\": 2,\n    \"margin_v\": 350,\n    \"alignment\": 2,\n    \"bold\": 1\n  }\n}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
